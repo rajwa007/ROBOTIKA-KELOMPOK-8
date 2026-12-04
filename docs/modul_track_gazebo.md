@@ -1,4 +1,4 @@
-# Modul Lingkungan Simulasi & Lintasan (Kontribusi Orang 2)
+# Modul Lingkungan Simulasi & Lintasan
 
 ## 1. Deskripsi Tugas
 Bertanggung jawab atas integrasi simulator Gazebo Classic pada ROS 2 Humble serta pengembangan generator lintasan prosedural pada `src/line_follower/line_follower/track_generator.py` dan `src/line_follower/launch/sim.launch.py`.
