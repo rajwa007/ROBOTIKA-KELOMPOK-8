@@ -273,174 +273,70 @@
 
 
   <!-- ================================================= -->
-  <!-- IR SENSOR 1 -->
+  <!-- IR SENSOR LEFT -->
   <!-- ================================================= -->
 
-  <link name="ir_1_link">
-
+<link name="ir_left_link">
     <visual>
-
-      <geometry>
-        <box size="0.018 0.018 0.012"/>
-      </geometry>
-
-      <material name="ir_black">
-        <color rgba="0.02 0.02 0.02 1.0"/>
-      </material>
-
+        <origin xyz="0 0 0"/>
+        <geometry>
+            <box size="0.02 0.02 0.01"/>
+        </geometry>
+        <material name="ir_sensor">
+            <color rgba="0.05 0.05 0.05 1.0"/>
+        </material>
     </visual>
+</link>
 
-  </link>
-
-  <joint name="ir_1_joint" type="fixed">
-
+<joint name="ir_left_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="ir_1_link"/>
-
-    <origin xyz="0.255 0.075 0.035" rpy="0 0 0"/>
-
-  </joint>
-
+    <child link="ir_left_link"/>
+    <origin xyz="0.27 0.06 0.035" rpy="0 0 0"/>
+</joint>
 
   <!-- ================================================= -->
-  <!-- IR SENSOR 2 -->
+  <!-- IR SENSOR CENTER -->
   <!-- ================================================= -->
 
-  <link name="ir_2_link">
-
+<link name="ir_center_link">
     <visual>
-
-      <geometry>
-        <box size="0.018 0.018 0.012"/>
-      </geometry>
-
-      <material name="ir_black"/>
-
+        <origin xyz="0 0 0"/>
+        <geometry>
+            <box size="0.02 0.02 0.01"/>
+        </geometry>
+        <material name="ir_sensor">
+            <color rgba="0.05 0.05 0.05 1.0"/>
+        </material>
     </visual>
+</link>
 
-  </link>
-
-  <joint name="ir_2_joint" type="fixed">
-
+<joint name="ir_center_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="ir_2_link"/>
-
-    <origin xyz="0.265 0.045 0.035" rpy="0 0 0"/>
-
-  </joint>
-
+    <child link="ir_center_link"/>
+    <origin xyz="0.28 0.00 0.035" rpy="0 0 0"/>
+</joint>
 
   <!-- ================================================= -->
-  <!-- IR SENSOR 3 -->
+  <!-- IR SENSOR RIGHT -->
   <!-- ================================================= -->
 
-  <link name="ir_3_link">
-
+<link name="ir_right_link">
     <visual>
-
-      <geometry>
-        <box size="0.018 0.018 0.012"/>
-      </geometry>
-
-      <material name="ir_black"/>
-
+        <origin xyz="0 0 0"/>
+        <geometry>
+            <box size="0.02 0.02 0.01"/>
+        </geometry>
+        <material name="ir_sensor">
+            <color rgba="0.05 0.05 0.05 1.0"/>
+        </material>
     </visual>
+</link>
 
-  </link>
-
-  <joint name="ir_3_joint" type="fixed">
-
+<joint name="ir_right_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="ir_3_link"/>
-
-    <origin xyz="0.275 0.015 0.035" rpy="0 0 0"/>
-
-  </joint>
-
-
-  <!-- ================================================= -->
-  <!-- IR SENSOR 4 -->
-  <!-- ================================================= -->
-
-  <link name="ir_4_link">
-
-    <visual>
-
-      <geometry>
-        <box size="0.018 0.018 0.012"/>
-      </geometry>
-
-      <material name="ir_black"/>
-
-    </visual>
-
-  </link>
-
-  <joint name="ir_4_joint" type="fixed">
-
-    <parent link="base_link"/>
-    <child link="ir_4_link"/>
-
-    <origin xyz="0.28 -0.015 0.035" rpy="0 0 0"/>
-
-  </joint>
-
-
-  <!-- ================================================= -->
-  <!-- IR SENSOR 5 -->
-  <!-- ================================================= -->
-
-  <link name="ir_5_link">
-
-    <visual>
-
-      <geometry>
-        <box size="0.018 0.018 0.012"/>
-      </geometry>
-
-      <material name="ir_black"/>
-
-    </visual>
-
-  </link>
-
-  <joint name="ir_5_joint" type="fixed">
-
-    <parent link="base_link"/>
-    <child link="ir_5_link"/>
-
-    <origin xyz="0.275 -0.045 0.035" rpy="0 0 0"/>
-
-  </joint>
-
-
-  <!-- ================================================= -->
-  <!-- IR SENSOR 6 -->
-  <!-- ================================================= -->
-
-  <link name="ir_6_link">
-
-    <visual>
-
-      <geometry>
-        <box size="0.018 0.018 0.012"/>
-      </geometry>
-
-      <material name="ir_black"/>
-
-    </visual>
-
-  </link>
-
-  <joint name="ir_6_joint" type="fixed">
-
-    <parent link="base_link"/>
-    <child link="ir_6_link"/>
-
-    <origin xyz="0.265 -0.075 0.035" rpy="0 0 0"/>
-
-  </joint>
-
+    <child link="ir_right_link"/>
+    <origin xyz="0.27 -0.06 0.035" rpy="0 0 0"/>
+</joint>
 
   <!-- ================================================= -->
   <!-- FRONT CASTER / SUPPORT -->
