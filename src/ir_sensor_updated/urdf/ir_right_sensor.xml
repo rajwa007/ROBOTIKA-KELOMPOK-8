@@ -1,0 +1,23 @@
+<!-- Tempelkan di dalam <robot> line_follower. Link dan joint sudah ada di URDF utama. -->
+<gazebo reference="ir_right_link">
+  <sensor name="ir_right" type="ray">
+    <pose>0 0 0 0 1.570796 0</pose>
+    <topic>/scan_right</topic>
+    <update_rate>50</update_rate>
+    <ray>
+      <scan>
+        <horizontal>
+          <samples>1</samples>
+          <resolution>1</resolution>
+          <min_angle>0</min_angle>
+          <max_angle>0</max_angle>
+        </horizontal>
+      </scan>
+      <range>
+        <min>0.005</min>
+        <max>0.08</max>
+        <resolution>0.001</resolution>
+      </range>
+    </ray>
+  </sensor>
+</gazebo>
