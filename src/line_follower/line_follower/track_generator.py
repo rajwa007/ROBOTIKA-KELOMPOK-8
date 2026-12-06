@@ -21,6 +21,22 @@ DEFAULT_LINE_WIDTH = 0.07
 def get_track_waypoints(track_type: str = 'challenge') -> list[tuple[float, float]]:
     waypoints: list[tuple[float, float]] = []
 
+    if track_type == 'kelompok8':
+        return [
+            (0.0, 0.0),    # Lingkaran Start (posisi awal robot)
+            (1.0, 0.0),    # Percabangan bawah
+            (2.7, 0.0),    # Loop kotak kanan-bawah
+            (2.7, -1.25),
+            (1.0, -1.25),
+            (1.0, 0.0),    # Kembali ke percabangan bawah
+            (1.0, 0.6),    # Naik ke percabangan atas
+            (-0.15, 0.6),  # Loop kotak kiri-atas
+            (-0.15, 1.35),
+            (1.0, 1.35),
+            (1.0, 0.6),    # Kembali ke percabangan atas
+            (2.1, 0.6),    # Kotak Finish
+        ]
+
     if track_type == 'straight':
         waypoints = [
             (-0.5, 0.0),
@@ -167,6 +183,28 @@ def is_point_on_track(
 ) -> bool:
 
     waypoints = get_track_waypoints(track_type)
+    if track_type == 'kelompok8':
+        return [
+            {
+                'name': 'start_circle',
+                'shape': 'cylinder',
+                'x': 0.0,
+                'y': 0.0,
+                'yaw': 0.0,
+                'radius': 0.18,
+                'length': 0.36,
+                'width': 0.36,
+            },
+            {
+                'name': 'finish_square',
+                'shape': 'box',
+                'x': 2.1,
+                'y': 0.6,
+                'yaw': 0.0,
+                'length': 0.32,
+                'width': 0.32,
+            },
+        ]
     half_width = line_width / 2.0
 
     for i in range(len(waypoints) - 1):

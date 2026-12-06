@@ -31,7 +31,7 @@ def generate_launch_description():
 
     track_arg = DeclareLaunchArgument(
         'track',
-        default_value='challenge',
+        default_value='kelompok8',
         description=(
             'Pilihan lintasan: '
             'straight, oval, s_curve, '
