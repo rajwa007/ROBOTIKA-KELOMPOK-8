@@ -1,0 +1,5 @@
+<!-- Tambahkan satu kali di dalam elemen <world> pada world Gazebo Fortress. -->
+<plugin filename="libignition-gazebo-sensors-system.so"
+        name="ignition::gazebo::systems::Sensors">
+  <render_engine>ogre2</render_engine>
+</plugin>

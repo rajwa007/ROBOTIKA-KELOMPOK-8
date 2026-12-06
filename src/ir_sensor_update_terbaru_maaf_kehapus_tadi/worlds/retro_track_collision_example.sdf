@@ -1,0 +1,56 @@
+<!--
+CONTOH POTONGAN SDF, bukan world lengkap.
+Atur collision lantai putih dan collision marka hitam secara terpisah.
+Nilai retro yang lebih rendah dibaca sebagai marka hitam oleh node IR.
+Sesuaikan geometri/pose dengan lintasan kelompok.
+-->
+<model name="white_track_surface">
+  <static>true</static>
+  <link name="surface">
+    <collision name="white_floor_collision">
+      <geometry>
+        <box><size>3.0 2.0 0.002</size></box>
+      </geometry>
+      <pose>0 0 0.001 0 0 0</pose>
+      <laser_retro>0.9</laser_retro>
+    </collision>
+    <visual name="white_floor_visual">
+      <geometry>
+        <box><size>3.0 2.0 0.002</size></box>
+      </geometry>
+      <pose>0 0 0.001 0 0 0</pose>
+      <material>
+        <ambient>0.95 0.95 0.95 1</ambient>
+        <diffuse>0.95 0.95 0.95 1</diffuse>
+      </material>
+    </visual>
+  </link>
+</model>
+
+<!--
+Buat collision marka hitam sebagai geometri terpisah, dengan laser_retro rendah.
+Untuk hasil paling konsisten, susun collision track agar area putih dan hitam
+menjadi permukaan yang tidak tumpang tindih. Jika memakai overlay, pastikan
+collision marka berada sedikit di atas floor sehingga ray mengenainya dahulu.
+-->
+<model name="black_line_segment">
+  <static>true</static>
+  <pose>0 0 0.0021 0 0 0</pose>
+  <link name="line">
+    <collision name="black_line_collision">
+      <geometry>
+        <box><size>0.8 0.04 0.0002</size></box>
+      </geometry>
+      <laser_retro>0.1</laser_retro>
+    </collision>
+    <visual name="black_line_visual">
+      <geometry>
+        <box><size>0.8 0.04 0.0002</size></box>
+      </geometry>
+      <material>
+        <ambient>0.01 0.01 0.01 1</ambient>
+        <diffuse>0.01 0.01 0.01 1</diffuse>
+      </material>
+    </visual>
+  </link>
+</model>

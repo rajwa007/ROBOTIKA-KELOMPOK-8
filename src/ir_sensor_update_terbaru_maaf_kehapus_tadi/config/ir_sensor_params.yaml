@@ -1,0 +1,6 @@
+ir_converter_node:
+  ros__parameters:
+    # Marka hitam disetel laser_retro=0.1, lantai putih=0.9.
+    # Intensitas <= nilai ini dianggap hitam (digital 1).
+    black_intensity_threshold: 0.25
+    publish_distance_debug: true
