@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
+
 """
 track_generator.py
-Bagian Orang 2: Pembuat lintasan prosedural untuk simulasi Line Follower
+Pembuat lintasan prosedural untuk simulasi Line Follower
 di Gazebo Classic (ROS 2 Humble).
 """
 
 import math
 import os
+
 import rclpy
 from rclpy.node import Node
 from gazebo_msgs.srv import SpawnEntity
 from geometry_msgs.msg import Pose
 
+
 DEFAULT_LINE_WIDTH = 0.07
 
 
-def get_track_waypoints(track_type: str = 'oval') -> list[tuple[float, float]]:
+def get_track_waypoints(track_type: str = 'challenge') -> list[tuple[float, float]]:
     waypoints: list[tuple[float, float]] = []
 
     if track_type == 'straight':
@@ -57,10 +60,14 @@ def get_track_waypoints(track_type: str = 'oval') -> list[tuple[float, float]]:
         amplitude = 0.65
 
         waypoints.append((-0.5, 0.0))
+
         for i in range(steps + 1):
             t = i / steps
             x = t * length
-            y = amplitude * math.sin(2.0 * math.pi * t) * (1.0 - math.exp(-5.0 * t))
+            y = amplitude * math.sin(
+                2.0 * math.pi * t
+            ) * (1.0 - math.exp(-5.0 * t))
+
             waypoints.append((x, y))
 
     elif track_type == 'sharp_turn':
@@ -75,10 +82,78 @@ def get_track_waypoints(track_type: str = 'oval') -> list[tuple[float, float]]:
             (-0.4, 0.0),
         ]
 
+    elif track_type == 'challenge':
+        # Lintasan challenge menyerupai track pada gambar:
+        # start -> lintasan panjang -> loop -> persimpangan
+        # -> beberapa tikungan tajam -> kembali ke area tengah.
+        #
+        # Terdapat beberapa bagian lintasan yang berpotongan.
+        # Pada bagian tersebut 3 sensor dapat membaca 111
+        # dan controller akan menjalankan keputusan persimpangan.
+
+        waypoints = [
+            # START
+            (-0.5, 0.0),
+            (0.0, 0.0),
+            (5.0, 0.0),
+
+            # Naik di sisi kanan
+            (5.0, 1.0),
+            (4.0, 1.0),
+            (4.0, 2.4),
+
+            # Loop kanan atas
+            (5.0, 2.4),
+            (5.0, 3.2),
+            (3.8, 3.2),
+            (3.0, 2.4),
+            (2.2, 3.2),
+
+            # Menuju bagian tengah
+            (1.0, 3.2),
+            (1.0, 2.0),
+            (1.8, 2.0),
+            (1.8, 1.0),
+            (1.0, 1.0),
+
+            # Jalur turun ke bawah
+            (1.0, -1.0),
+            (0.0, -1.0),
+
+            # Kembali melewati area start
+            (0.0, 0.0),
+
+            # Jalur kiri
+            (0.0, 1.2),
+            (-0.8, 1.2),
+            (-0.8, 2.2),
+
+            # Tikungan kiri atas
+            (-0.2, 2.8),
+            (-0.8, 3.4),
+            (-1.6, 2.8),
+
+            # Turun sisi kiri
+            (-1.6, 1.0),
+            (-2.0, 0.6),
+            (-2.0, -0.5),
+
+            # Loop kecil kiri bawah
+            (-1.2, -1.2),
+            (-0.6, -0.8),
+            (-0.8, -0.2),
+
+            # Kembali ke area tengah
+            (0.0, -0.2),
+            (0.0, 0.0),
+        ]
+
     else:
         raise ValueError(
             f"Tipe lintasan '{track_type}' tidak dikenal. "
-            "Pilihan tersedia: 'straight', 'oval', 's_curve', 'sharp_turn'."
+            "Pilihan tersedia: "
+            "'straight', 'oval', 's_curve', "
+            "'sharp_turn', 'challenge'."
         )
 
     return waypoints
@@ -87,9 +162,10 @@ def get_track_waypoints(track_type: str = 'oval') -> list[tuple[float, float]]:
 def is_point_on_track(
     px: float,
     py: float,
-    track_type: str = 'oval',
+    track_type: str = 'challenge',
     line_width: float = DEFAULT_LINE_WIDTH,
 ) -> bool:
+
     waypoints = get_track_waypoints(track_type)
     half_width = line_width / 2.0
 
@@ -104,10 +180,21 @@ def is_point_on_track(
         if len_sq < 1e-9:
             dist = math.hypot(px - x1, py - y1)
         else:
-            t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / len_sq))
+            t = max(
+                0.0,
+                min(
+                    1.0,
+                    ((px - x1) * dx + (py - y1) * dy) / len_sq,
+                ),
+            )
+
             closest_x = x1 + t * dx
             closest_y = y1 + t * dy
-            dist = math.hypot(px - closest_x, py - closest_y)
+
+            dist = math.hypot(
+                px - closest_x,
+                py - closest_y,
+            )
 
         if dist <= half_width:
             return True
@@ -116,10 +203,11 @@ def is_point_on_track(
 
 
 def generate_track_sdf(
-    track_type: str = 'oval',
+    track_type: str = 'challenge',
     line_width: float = DEFAULT_LINE_WIDTH,
     arena_size: float = 8.0,
 ) -> str:
+
     waypoints = get_track_waypoints(track_type)
     segments_xml = []
 
@@ -129,45 +217,69 @@ def generate_track_sdf(
 
         dx = x2 - x1
         dy = y2 - y1
+
         seg_len = math.hypot(dx, dy)
+
         if seg_len < 1e-5:
             continue
 
         render_len = seg_len + (line_width * 0.45)
+
         mid_x = (x1 + x2) / 2.0
         mid_y = (y1 + y2) / 2.0
+
         yaw = math.atan2(dy, dx)
 
         segment = f"""
       <visual name="line_seg_{idx}">
-        <pose>{mid_x:.4f} {mid_y:.4f} 0.0015 0 0 {yaw:.4f}</pose>
+        <pose>
+          {mid_x:.4f} {mid_y:.4f} 0.0015 0 0 {yaw:.4f}
+        </pose>
+
         <geometry>
           <box>
-            <size>{render_len:.4f} {line_width:.4f} 0.001</size>
+            <size>
+              {render_len:.4f} {line_width:.4f} 0.001
+            </size>
           </box>
         </geometry>
+
         <material>
           <ambient>0.02 0.02 0.02 1</ambient>
           <diffuse>0.02 0.02 0.02 1</diffuse>
           <specular>0.0 0.0 0.0 1</specular>
         </material>
-      </visual>"""
+      </visual>
+"""
+
         segments_xml.append(segment)
 
     all_segments = "\n".join(segments_xml)
 
     return f"""<?xml version="1.0" ?>
+
 <sdf version="1.6">
+
   <model name="line_follower_track_{track_type}">
+
     <static>true</static>
+
     <link name="track_link">
+
       <collision name="arena_collision">
-        <pose>1.5 1.0 0.0005 0 0 0</pose>
+
+        <pose>
+          1.5 1.0 0.0005 0 0 0
+        </pose>
+
         <geometry>
           <box>
-            <size>{arena_size} {arena_size} 0.001</size>
+            <size>
+              {arena_size} {arena_size} 0.001
+            </size>
           </box>
         </geometry>
+
         <surface>
           <friction>
             <ode>
@@ -176,80 +288,183 @@ def generate_track_sdf(
             </ode>
           </friction>
         </surface>
+
       </collision>
 
       <visual name="arena_visual">
-        <pose>1.5 1.0 0.0005 0 0 0</pose>
+
+        <pose>
+          1.5 1.0 0.0005 0 0 0
+        </pose>
+
         <geometry>
           <box>
-            <size>{arena_size} {arena_size} 0.001</size>
+            <size>
+              {arena_size} {arena_size} 0.001
+            </size>
           </box>
         </geometry>
+
         <material>
           <ambient>0.95 0.95 0.95 1</ambient>
           <diffuse>0.95 0.95 0.95 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
         </material>
+
       </visual>
 
-{all_segments}
+      {all_segments}
+
     </link>
+
   </model>
+
 </sdf>
 """
 
 
 class TrackGeneratorNode(Node):
+
     def __init__(self):
+
         super().__init__('track_generator')
 
-        self.declare_parameter('track_type', 'oval')
-        self.declare_parameter('line_width', DEFAULT_LINE_WIDTH)
-        self.declare_parameter('save_sdf_path', '')
+        self.declare_parameter(
+            'track_type',
+            'challenge'
+        )
 
-        track_type = self.get_parameter('track_type').get_parameter_value().string_value
-        line_width = self.get_parameter('line_width').get_parameter_value().double_value
-        save_path = self.get_parameter('save_sdf_path').get_parameter_value().string_value
+        self.declare_parameter(
+            'line_width',
+            DEFAULT_LINE_WIDTH
+        )
+
+        self.declare_parameter(
+            'save_sdf_path',
+            ''
+        )
+
+        track_type = (
+            self.get_parameter(
+                'track_type'
+            ).get_parameter_value().string_value
+        )
+
+        line_width = (
+            self.get_parameter(
+                'line_width'
+            ).get_parameter_value().double_value
+        )
+
+        save_path = (
+            self.get_parameter(
+                'save_sdf_path'
+            ).get_parameter_value().string_value
+        )
 
         self.get_logger().info(
-            f"Membuat lintasan '{track_type}' (lebar garis: {line_width * 100:.1f} cm)..."
+            f"Membuat lintasan '{track_type}' "
+            f"(lebar garis: {line_width * 100:.1f} cm)..."
         )
-        sdf_content = generate_track_sdf(track_type=track_type, line_width=line_width)
+
+        sdf_content = generate_track_sdf(
+            track_type=track_type,
+            line_width=line_width,
+        )
 
         if save_path:
-            os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
-            with open(save_path, 'w', encoding='utf-8') as f:
+
+            os.makedirs(
+                os.path.dirname(
+                    os.path.abspath(save_path)
+                ),
+                exist_ok=True,
+            )
+
+            with open(
+                save_path,
+                'w',
+                encoding='utf-8'
+            ) as f:
+
                 f.write(sdf_content)
-            self.get_logger().info(f"File SDF disimpan ke: {save_path}")
 
-        self.client = self.create_client(SpawnEntity, '/spawn_entity')
-        while not self.client.wait_for_service(timeout_sec=2.0):
-            self.get_logger().info('Menunggu layanan Gazebo /spawn_entity aktif...')
+            self.get_logger().info(
+                f"File SDF disimpan ke: {save_path}"
+            )
 
-        self.spawn_track(track_type, sdf_content)
+        self.client = self.create_client(
+            SpawnEntity,
+            '/spawn_entity'
+        )
 
-    def spawn_track(self, track_type: str, sdf_content: str):
+        while not self.client.wait_for_service(
+            timeout_sec=2.0
+        ):
+
+            self.get_logger().info(
+                'Menunggu layanan Gazebo '
+                '/spawn_entity aktif...'
+            )
+
+        self.spawn_track(
+            track_type,
+            sdf_content
+        )
+
+    def spawn_track(
+        self,
+        track_type: str,
+        sdf_content: str
+    ):
+
         req = SpawnEntity.Request()
+
         req.name = f'track_{track_type}'
         req.xml = sdf_content
         req.robot_namespace = ''
+
         req.initial_pose = Pose()
         req.reference_frame = 'world'
 
         future = self.client.call_async(req)
-        rclpy.spin_until_future_complete(self, future)
 
-        if future.result() is not None and future.result().success:
-            self.get_logger().info(f"Lintasan '{track_type}' berhasil dimuat di Gazebo!")
+        rclpy.spin_until_future_complete(
+            self,
+            future
+        )
+
+        if (
+            future.result() is not None
+            and future.result().success
+        ):
+
+            self.get_logger().info(
+                f"Lintasan '{track_type}' "
+                "berhasil dimuat di Gazebo!"
+            )
+
         else:
-            msg = future.result().status_message if future.result() else 'Timeout'
-            self.get_logger().error(f"Gagal memuat lintasan: {msg}")
+
+            msg = (
+                future.result().status_message
+                if future.result()
+                else 'Timeout'
+            )
+
+            self.get_logger().error(
+                f"Gagal memuat lintasan: {msg}"
+            )
 
 
 def main(args=None):
+
     rclpy.init(args=args)
+
     node = TrackGeneratorNode()
+
     node.destroy_node()
+
     rclpy.shutdown()
 
 
