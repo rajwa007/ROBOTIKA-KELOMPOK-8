@@ -10,6 +10,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     pkg_gazebo_ros = get_package_share_directory('gazebo_ros')
     pkg_description = get_package_share_directory('line_follower_description')
+    pkg_line_follower = get_package_share_directory('line_follower')
 
     track_arg = DeclareLaunchArgument(
         'track',
@@ -20,6 +21,8 @@ def generate_launch_description():
     urdf_file = os.path.join(pkg_description, 'urdf', 'line_follower.urdf')
     with open(urdf_file, 'r', encoding='utf-8') as f:
         robot_desc = f.read()
+
+    params_file = os.path.join(pkg_line_follower, 'config', 'controller_params.yaml')
 
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -53,10 +56,27 @@ def generate_launch_description():
             '-entity', 'line_follower_bot',
             '-x', '0.0',
             '-y', '0.0',
-            '-z', '0.02',
+            '-z', '0.01',
             '-Y', '0.0',
         ],
         output='screen',
+    )
+
+    ir_sensor = Node(
+        package='line_follower',
+        executable='ir_sensor_node',
+        output='screen',
+        parameters=[{
+            'threshold': 50.0,
+            'use_sim_time': True,
+        }],
+    )
+
+    controller = Node(
+        package='line_follower',
+        executable='controller',
+        output='screen',
+        parameters=[params_file, {'use_sim_time': True}],
     )
 
     return LaunchDescription([
@@ -65,4 +85,6 @@ def generate_launch_description():
         robot_state_publisher,
         spawn_track,
         spawn_robot,
+        ir_sensor,
+        controller,
     ])

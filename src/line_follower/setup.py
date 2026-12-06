@@ -12,16 +12,19 @@ setup(
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
+        (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='Orang 2',
-    maintainer_email='orang2@example.com',
-    description='Paket simulasi lintasan dan kontrol line follower ROS 2 Humble',
+    maintainer='Kelompok 8',
+    maintainer_email='kelompok8@example.com',
+    description='Paket simulasi lintasan, sensor IR, dan kontrol PID line follower ROS 2 Humble',
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
             'track_generator = line_follower.track_generator:main',
+            'ir_sensor_node = line_follower.ir_sensor_node:main',
+            'controller = line_follower.controller:main',
         ],
     },
 )

@@ -1,8 +1,4 @@
-"""Node controller line follower: /ir_left, /ir_center, /ir_right -> /cmd_vel.
-
-Asumsi interface sementara (sepakati dengan orang 3):
-  /ir_left, /ir_center, /ir_right bertipe std_msgs/Int32, 1 = sensor melihat garis, 0 = tidak.
-"""
+"""Node controller line follower: /ir_left, /ir_center, /ir_right -> /cmd_vel."""
 import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
@@ -31,29 +27,50 @@ class LineFollowerController(Node):
         self.pid = PID(p('kp').value, p('ki').value, p('kd').value,
                        output_limit=p('max_angular').value)
         self.ir = {'left': False, 'center': False, 'right': False}
+        self.sensor_ready = {'left': False, 'center': False, 'right': False}
+
         for side in self.ir:
             self.create_subscription(
                 Int32, f'/ir_{side}',
-                lambda msg, s=side: self.ir.__setitem__(s, bool(msg.data)), 10)
+                lambda msg, s=side: self.ir_callback(msg, s), 10)
 
         self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.last_error = 0.0
-        self.last_seen = self.get_clock().now()
-        self.last_time = self.get_clock().now()
+        self.last_seen = None
+        self.last_time = None
         self.lost_warned = False
+        self.started_logged = False
         self.create_timer(1.0 / p('rate').value, self.step)
 
+    def ir_callback(self, msg: Int32, side: str):
+        self.ir[side] = bool(msg.data)
+        self.sensor_ready[side] = True
+
     def step(self):
+        # Tunggu sampai ketiga sensor optik mengirim data pertama dari Gazebo
+        if not all(self.sensor_ready.values()):
+            return
+
         now = self.get_clock().now()
+        if self.last_time is None:
+            self.last_time = now
+            self.last_seen = now
+            return
+
         dt = (now - self.last_time).nanoseconds * 1e-9
+        if dt <= 0.0:
+            return
         self.last_time = now
+
         p = self.get_parameter
         cmd = Twist()
 
         err = line_error(self.ir['left'], self.ir['center'], self.ir['right'])
         if err is not None:
+            if not self.started_logged:
+                self.get_logger().info('Garis terdeteksi! Robot mulai berjalan mengikuti lintasan.')
+                self.started_logged = True
             self.last_seen, self.last_error, self.lost_warned = now, err, False
-            # error > 0 = garis di kanan -> belok kanan = angular.z negatif
             cmd.angular.z = -self.pid.compute(err, dt)
             cmd.linear.x = max(p('min_speed').value,
                                p('base_speed').value * (1.0 - p('slowdown').value * abs(err)))
@@ -61,7 +78,6 @@ class LineFollowerController(Node):
             self.pid.reset()
             lost = (now - self.last_seen).nanoseconds * 1e-9
             if lost < p('lost_timeout').value:
-                # putar ke arah terakhir garis terlihat
                 direction = -1.0 if self.last_error > 0 else 1.0
                 cmd.angular.z = direction * p('search_angular').value
             elif not self.lost_warned:
