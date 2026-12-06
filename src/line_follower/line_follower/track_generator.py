@@ -83,69 +83,66 @@ def get_track_waypoints(track_type: str = 'challenge') -> list[tuple[float, floa
         ]
 
     elif track_type == 'challenge':
-        # Lintasan challenge menyerupai track pada gambar:
-        # start -> lintasan panjang -> loop -> persimpangan
-        # -> beberapa tikungan tajam -> kembali ke area tengah.
+        # ==========================================
+        # TRACK CHALLENGE
         #
-        # Terdapat beberapa bagian lintasan yang berpotongan.
-        # Pada bagian tersebut 3 sensor dapat membaca 111
-        # dan controller akan menjalankan keputusan persimpangan.
+        # START -> C1 -> loop kotak -> C2 -> FINISH
+        #
+        # Robot mulai menghadap +X.
+        # C1 = lanjut lurus masuk ke loop.
+        # C2 = belok kanan menuju FINISH.
+        # ==========================================
 
         waypoints = [
-            # START
-            (-0.5, 0.0),
+
+            # ==============================
+            # START -> C1
+            # ==============================
             (0.0, 0.0),
-            (5.0, 0.0),
+            (0.6, 0.0),
+            (1.2, 0.0),          # C1
 
-            # Naik di sisi kanan
-            (5.0, 1.0),
-            (4.0, 1.0),
-            (4.0, 2.4),
+            # ==============================
+            # SISI ATAS
+            # ==============================
+            (2.0, 0.0),
+            (3.0, 0.0),
 
-            # Loop kanan atas
-            (5.0, 2.4),
-            (5.0, 3.2),
-            (3.8, 3.2),
-            (3.0, 2.4),
-            (2.2, 3.2),
+            # Belokan kanan
+            (3.5, -0.3),
 
-            # Menuju bagian tengah
-            (1.0, 3.2),
-            (1.0, 2.0),
-            (1.8, 2.0),
-            (1.8, 1.0),
-            (1.0, 1.0),
+            # ==============================
+            # SISI KANAN
+            # ==============================
+            (3.5, -1.0),
+            (3.5, -1.6),
 
-            # Jalur turun ke bawah
-            (1.0, -1.0),
-            (0.0, -1.0),
+            # ==============================
+            # SISI BAWAH
+            # ==============================
+            (3.0, -1.6),
+            (2.0, -1.6),
+            (1.5, -1.6),
 
-            # Kembali melewati area start
-            (0.0, 0.0),
+            # ==============================
+            # SISI KIRI
+            # ==============================
+            (1.2, -1.3),
+            (1.2, -0.7),
 
-            # Jalur kiri
-            (0.0, 1.2),
-            (-0.8, 1.2),
-            (-0.8, 2.2),
+            # ==============================
+            # KEMBALI KE C2
+            # ==============================
+            (1.2, 0.0),          # C2
+            (1.2, 0.5),
 
-            # Tikungan kiri atas
-            (-0.2, 2.8),
-            (-0.8, 3.4),
-            (-1.6, 2.8),
-
-            # Turun sisi kiri
-            (-1.6, 1.0),
-            (-2.0, 0.6),
-            (-2.0, -0.5),
-
-            # Loop kecil kiri bawah
-            (-1.2, -1.2),
-            (-0.6, -0.8),
-            (-0.8, -0.2),
-
-            # Kembali ke area tengah
-            (0.0, -0.2),
-            (0.0, 0.0),
+            # ==============================
+            # BELOK KANAN -> FINISH
+            # ==============================
+            (1.3, 0.7),
+            (1.5, 0.8),
+            (2.0, 0.8),
+            (2.6, 0.8),          # FINISH
         ]
 
     else:
