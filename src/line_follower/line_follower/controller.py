@@ -1,19 +1,3 @@
-"""
-Node controller line follower:
-
-/ir_left
-/ir_center
-/ir_right
-
-        ↓
-
-PID line following
-
-        ↓
-
-/cmd_vel
-"""
-
 import rclpy
 
 from geometry_msgs.msg import Twist
@@ -26,121 +10,163 @@ from line_follower.pid_core import PID, line_error
 class LineFollowerController(Node):
 
     def __init__(self):
+        super().__init__('line_follower_controller')
 
-        super().__init__(
-            'line_follower_controller'
-        )
+        # ==================================================
+        # PARAMETER
+        # ==================================================
 
-        defaults = {
-            'kp': 1.5,
-            'ki': 0.0,
-            'kd': 0.2,
+        self.declare_parameter('kp', 1.5)
+        self.declare_parameter('ki', 0.0)
+        self.declare_parameter('kd', 0.2)
 
-            'base_speed': 0.15,
-            'min_speed': 0.05,
+        self.declare_parameter('base_speed', 0.12)
+        self.declare_parameter('min_speed', 0.04)
 
-            'slowdown': 0.6,
+        self.declare_parameter('max_angular', 1.5)
 
-            'max_angular': 1.5,
+        # Kecepatan ketika mengambil keputusan
+        self.declare_parameter('turn_speed', 0.03)
+        self.declare_parameter('turn_angular', 0.7)
 
-            # Kecepatan putar ketika mengambil
-            # keputusan di persimpangan.
-            'intersection_angular': 0.8,
+        # Lama belok
+        self.declare_parameter('turn_time', 0.65)
 
-            # Lama robot berbelok ketika
-            # memilih kanan di persimpangan.
-            'intersection_turn_time': 0.75,
+        # Jeda setelah melewati persimpangan
+        self.declare_parameter('intersection_cooldown', 1.0)
 
-            # Setelah berbelok, robot diberi waktu
-            # untuk kembali membaca garis.
-            'intersection_cooldown': 0.8,
+        # Recovery ketika garis hilang
+        self.declare_parameter('search_speed', 0.01)
+        self.declare_parameter('search_angular', 0.5)
+        self.declare_parameter('lost_timeout', 3.0)
 
-            # Berapa lama 000 boleh terjadi
-            # sebelum robot benar-benar berhenti.
-            'lost_timeout': 1.5,
-
-            'rate': 20.0,
-        }
-
-        for name, value in defaults.items():
-
-            self.declare_parameter(
-                name,
-                value
-            )
+        self.declare_parameter('rate', 20.0)
 
         p = self.get_parameter
+
+        # ==================================================
+        # PID
+        # ==================================================
 
         self.pid = PID(
             p('kp').value,
             p('ki').value,
             p('kd').value,
-            output_limit=p(
-                'max_angular'
-            ).value,
+            output_limit=p('max_angular').value
         )
 
-        # Kondisi sensor.
+        # ==================================================
+        # SENSOR
+        # ==================================================
+
         self.ir = {
             'left': False,
             'center': False,
-            'right': False,
+            'right': False
         }
 
         self.sensor_ready = {
             'left': False,
             'center': False,
-            'right': False,
+            'right': False
         }
 
-        # Subscribe 3 sensor IR.
         for side in self.ir:
 
             self.create_subscription(
                 Int32,
                 f'/ir_{side}',
                 lambda msg, s=side:
-                    self.ir_callback(msg, s),
-                10,
+                    self.sensor_callback(msg, s),
+                10
             )
 
-        # Publisher ke robot.
+        # ==================================================
+        # CMD VEL
+        # ==================================================
+
         self.pub = self.create_publisher(
             Twist,
             '/cmd_vel',
-            10,
+            10
         )
 
-        # Data PID.
+        # ==================================================
+        # DATA FOLLOW LINE
+        # ==================================================
+
         self.last_error = 0.0
+        self.last_direction = 0
+
         self.last_seen = None
         self.last_time = None
 
-        # Status.
-        self.started_logged = False
-        self.lost_warned = False
+        # ==================================================
+        # DATA PERSIMPANGAN
+        # ==================================================
 
-        # Status persimpangan.
-        self.intersection_active = False
+        self.in_intersection = False
+
         self.intersection_start = None
+
         self.last_intersection = None
+
+        # Mencegah satu persimpangan dihitung berkali-kali
+        self.intersection_locked = False
+
+        # Nomor persimpangan
+        self.intersection_count = 0
+
+        # Arah yang sedang dipilih
+        self.current_direction = None
+
+        # ==================================================
+        # URUTAN RUTE
+        #
+        # L = kiri
+        # S = lurus
+        # R = kanan
+        #
+        # GANTI SESUAI LINTASAN FINAL
+        # ==================================================
+
+        self.route = [
+            'S',
+            'L',
+            'S',
+            'R',
+            'S',
+            'L'
+        ]
+
+        # ==================================================
+        # TIMER
+        # ==================================================
 
         self.create_timer(
             1.0 / p('rate').value,
-            self.step,
+            self.control_loop
         )
 
-    def ir_callback(
-        self,
-        msg: Int32,
-        side: str,
-    ):
+        self.get_logger().info(
+            'Line follower controller aktif.'
+        )
+
+    # ======================================================
+    # SENSOR
+    # ======================================================
+
+    def sensor_callback(self, msg, side):
 
         self.ir[side] = bool(msg.data)
 
         self.sensor_ready[side] = True
 
-    def intersection_detected(self):
+    # ======================================================
+    # DETEKSI PERSIMPANGAN
+    # ======================================================
+
+    def is_intersection(self):
 
         return (
             self.ir['left']
@@ -148,16 +174,199 @@ class LineFollowerController(Node):
             and self.ir['right']
         )
 
-    def step(self):
+    # ======================================================
+    # PILIH ARAH
+    # ======================================================
 
-        # Tunggu ketiga sensor siap.
-        if not all(
-            self.sensor_ready.values()
-        ):
+    def get_next_direction(self):
+
+        if self.intersection_count < len(self.route):
+
+            direction = self.route[
+                self.intersection_count
+            ]
+
+        else:
+
+            # Kalau rute sudah habis,
+            # jangan kembali memilih kanan.
+            #
+            # Robot mencoba lurus.
+            direction = 'S'
+
+        self.intersection_count += 1
+
+        return direction
+
+    # ======================================================
+    # PERINTAH BELOK
+    # ======================================================
+
+    def turn_command(self):
+
+        p = self.get_parameter
+
+        cmd = Twist()
+
+        cmd.linear.x = p('turn_speed').value
+
+        # -----------------------------------------------
+        # KIRI
+        # -----------------------------------------------
+
+        if self.current_direction == 'L':
+
+            cmd.angular.z = (
+                p('turn_angular').value
+            )
+
+        # -----------------------------------------------
+        # KANAN
+        # -----------------------------------------------
+
+        elif self.current_direction == 'R':
+
+            cmd.angular.z = -(
+                p('turn_angular').value
+            )
+
+        # -----------------------------------------------
+        # LURUS
+        # -----------------------------------------------
+
+        else:
+
+            cmd.linear.x = (
+                p('base_speed').value
+            )
+
+            cmd.angular.z = 0.0
+
+        return cmd
+
+    # ======================================================
+    # FOLLOW LINE
+    # ======================================================
+
+    def follow_line(self, dt):
+
+        p = self.get_parameter
+
+        cmd = Twist()
+
+        error = line_error(
+            self.ir['left'],
+            self.ir['center'],
+            self.ir['right']
+        )
+
+        # --------------------------------------------------
+        # GARIS TERDETEKSI
+        # --------------------------------------------------
+
+        if error is not None:
+
+            self.last_seen = (
+                self.get_clock().now()
+            )
+
+            self.last_error = error
+
+            # Ingat arah garis
+            if error < -0.1:
+
+                self.last_direction = -1
+
+            elif error > 0.1:
+
+                self.last_direction = 1
+
+            # PID
+            cmd.angular.z = -self.pid.compute(
+                error,
+                dt
+            )
+
+            # Perlambatan ketika membelok
+            cmd.linear.x = max(
+                p('min_speed').value,
+                p('base_speed').value
+                *
+                (
+                    1.0
+                    -
+                    0.6 * abs(error)
+                )
+            )
+
+            return cmd
+
+        # --------------------------------------------------
+        # GARIS HILANG
+        # --------------------------------------------------
+
+        if self.last_seen is None:
+
+            lost_time = 0.0
+
+        else:
+
+            lost_time = (
+                self.get_clock().now()
+                - self.last_seen
+            ).nanoseconds * 1e-9
+
+        self.pid.reset()
+
+        # Masih boleh mencari
+        if lost_time < p('lost_timeout').value:
+
+            cmd.linear.x = p(
+                'search_speed'
+            ).value
+
+            # Terakhir garis di kiri
+            if self.last_direction < 0:
+
+                cmd.angular.z = p(
+                    'search_angular'
+                ).value
+
+            # Terakhir garis di kanan
+            elif self.last_direction > 0:
+
+                cmd.angular.z = -p(
+                    'search_angular'
+                ).value
+
+            # Belum diketahui
+            else:
+
+                cmd.angular.z = p(
+                    'search_angular'
+                ).value
+
+        # Kalau terlalu lama hilang
+        else:
+
+            cmd.linear.x = 0.0
+            cmd.angular.z = 0.0
+
+        return cmd
+
+    # ======================================================
+    # MAIN CONTROL
+    # ======================================================
+
+    def control_loop(self):
+
+        # Tunggu sensor
+        if not all(self.sensor_ready.values()):
             return
 
         now = self.get_clock().now()
 
+        # Inisialisasi waktu
         if self.last_time is None:
 
             self.last_time = now
@@ -174,199 +383,108 @@ class LineFollowerController(Node):
 
         self.last_time = now
 
-        p = self.get_parameter
-
-        cmd = Twist()
-
         # ==================================================
-        # 1. PERSIMPANGAN
+        # STATUS SENSOR
         # ==================================================
 
-        if self.intersection_active:
+        intersection = self.is_intersection()
+
+        # Kalau sudah keluar dari 111,
+        # persimpangan bisa dideteksi lagi.
+        if not intersection:
+
+            self.intersection_locked = False
+
+        # ==================================================
+        # SEDANG MEMILIH JALUR
+        # ==================================================
+
+        if self.in_intersection:
 
             elapsed = (
                 now - self.intersection_start
             ).nanoseconds * 1e-9
 
-            # PRIORITAS: BEL0K KANAN
-            #
-            # Saat 111, robot berputar ke kanan.
-            if elapsed < p(
-                'intersection_turn_time'
-            ).value:
+            p = self.get_parameter
 
-                cmd.linear.x = 0.03
+            if elapsed < p('turn_time').value:
 
-                cmd.angular.z = -p(
-                    'intersection_angular'
-                ).value
+                cmd = self.turn_command()
 
                 self.pub.publish(cmd)
 
                 return
 
-            # Selesai berbelok.
-            self.intersection_active = False
+            # Selesai mengambil arah
+            self.in_intersection = False
+
             self.last_intersection = now
 
             self.pid.reset()
 
             self.get_logger().info(
-                'Persimpangan selesai, '
-                'kembali mengikuti garis.'
+                'Keluar dari persimpangan.'
             )
 
         # ==================================================
-        # 2. DETEKSI PERSIMPANGAN BARU
+        # DETEKSI PERSIMPANGAN BARU
         # ==================================================
 
-        is_intersection = (
-            self.intersection_detected()
-        )
+        p = self.get_parameter
 
         cooldown_ok = (
             self.last_intersection is None
             or
             (
-                (
-                    now - self.last_intersection
-                ).nanoseconds * 1e-9
-                >
-                p(
-                    'intersection_cooldown'
-                ).value
-            )
+                now - self.last_intersection
+            ).nanoseconds * 1e-9
+            >
+            p('intersection_cooldown').value
         )
 
         if (
-            is_intersection
+            intersection
+            and not self.intersection_locked
             and cooldown_ok
         ):
 
-            self.intersection_active = True
+            self.intersection_locked = True
+
+            self.in_intersection = True
+
             self.intersection_start = now
+
+            self.current_direction = (
+                self.get_next_direction()
+            )
 
             self.pid.reset()
 
             self.get_logger().info(
-                'Persimpangan terdeteksi '
-                '(111). Memilih arah KANAN.'
+                f'Persimpangan '
+                f'{self.intersection_count}: '
+                f'pilih '
+                f'{self.current_direction}'
             )
 
-            cmd.linear.x = 0.03
-
-            cmd.angular.z = -p(
-                'intersection_angular'
-            ).value
-
-            self.pub.publish(cmd)
+            self.pub.publish(
+                self.turn_command()
+            )
 
             return
 
         # ==================================================
-        # 3. FOLLOW LINE
+        # NORMAL FOLLOW LINE
         # ==================================================
 
-        err = line_error(
-            self.ir['left'],
-            self.ir['center'],
-            self.ir['right'],
-        )
-
-        if err is not None:
-
-            if not self.started_logged:
-
-                self.get_logger().info(
-                    'Garis terdeteksi! '
-                    'Robot mulai berjalan.'
-                )
-
-                self.started_logged = True
-
-            self.last_seen = now
-            self.last_error = err
-            self.lost_warned = False
-
-            # PID steering.
-            cmd.angular.z = -self.pid.compute(
-                err,
-                dt,
-            )
-
-            # Perlambat ketika belok.
-            cmd.linear.x = max(
-                p('min_speed').value,
-                p('base_speed').value
-                *
-                (
-                    1.0
-                    -
-                    p('slowdown').value
-                    *
-                    abs(err)
-                ),
-            )
-
-        # ==================================================
-        # 4. GARIS HILANG
-        # ==================================================
-
-        else:
-
-            self.pid.reset()
-
-            if self.last_seen is None:
-
-                self.last_seen = now
-
-            lost = (
-                now - self.last_seen
-            ).nanoseconds * 1e-9
-
-            # Robot masih diberi waktu untuk
-            # melewati bagian kosong sesaat.
-            if lost < p(
-                'lost_timeout'
-            ).value:
-
-                direction = (
-                    -1.0
-                    if self.last_error > 0
-                    else 1.0
-                )
-
-                cmd.linear.x = p(
-                    'min_speed'
-                ).value
-
-                cmd.angular.z = (
-                    direction
-                    *
-                    p('intersection_angular').value
-                    * 0.5
-                )
-
-            # Jika benar-benar terlalu lama
-            # tidak menemukan garis:
-            #
-            # ROBOT BERHENTI.
-            else:
-
-                cmd.linear.x = 0.0
-                cmd.angular.z = 0.0
-
-                if not self.lost_warned:
-
-                    self.get_logger().warn(
-                        'Garis hilang terlalu lama. '
-                        'Robot berhenti.'
-                    )
-
-                    self.lost_warned = True
+        cmd = self.follow_line(dt)
 
         self.pub.publish(cmd)
 
+
+# ==========================================================
+# MAIN
+# ==========================================================
 
 def main(args=None):
 
@@ -384,7 +502,9 @@ def main(args=None):
 
     finally:
 
-        node.pub.publish(Twist())
+        stop = Twist()
+
+        node.pub.publish(stop)
 
         node.destroy_node()
 
