@@ -11,20 +11,20 @@ class LineFollowerController(Node):
     def __init__(self):
         super().__init__('line_follower_controller')
 
-     self.declare_parameter('kp', 1.65)
-     self.declare_parameter('ki', 0.0)
-     self.declare_parameter('kd', 0.65)
+        self.declare_parameter('kp', 1.65)
+        self.declare_parameter('ki', 0.0)
+        self.declare_parameter('kd', 0.65)
 
-     self.declare_parameter('base_speed', 0.17)
-     self.declare_parameter('min_speed', 0.05)
-     self.declare_parameter('max_angular', 2.4)
+        self.declare_parameter('base_speed', 0.17)
+        self.declare_parameter('min_speed', 0.05)
+        self.declare_parameter('max_angular', 2.4)
 
-     # Merayap pelan sambil berputar saat menemui tikungan tajam 90 derajat
-     self.declare_parameter('search_speed', 0.0333)
-     self.declare_parameter('search_angular', 1.55)
-     self.declare_parameter('lost_timeout', 6.0)
+        # Merayap pelan sambil berputar saat menemui tikungan tajam 90 derajat
+        self.declare_parameter('search_speed', 0.0333)
+        self.declare_parameter('search_angular', 1.55)
+        self.declare_parameter('lost_timeout', 6.0)
 
-     self.declare_parameter('rate', 40.0)
+        self.declare_parameter('rate', 40.0)
         p = self.get_parameter
 
         self.pid = PID(
