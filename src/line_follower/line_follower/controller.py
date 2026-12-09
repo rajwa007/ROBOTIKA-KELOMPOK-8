@@ -20,7 +20,7 @@ class LineFollowerController(Node):
      self.declare_parameter('max_angular', 2.4)
 
      # Merayap pelan sambil berputar saat menemui tikungan tajam 90 derajat
-     self.declare_parameter('search_speed', 0.033)
+     self.declare_parameter('search_speed', 0.0333)
      self.declare_parameter('search_angular', 1.55)
      self.declare_parameter('lost_timeout', 6.0)
 
