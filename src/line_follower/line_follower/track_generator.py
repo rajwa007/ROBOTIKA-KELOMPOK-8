@@ -18,7 +18,89 @@ from geometry_msgs.msg import Pose
 DEFAULT_LINE_WIDTH = 0.07
 
 
+def _arc_points(cx: float, cy: float, r: float, start_deg: float, end_deg: float, steps: int = 28) -> list[tuple[float, float]]:
+    pts = []
+    for i in range(1, steps + 1):
+        ang = math.radians(start_deg + (end_deg - start_deg) * i / steps)
+        pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+    return pts
+
+
+def _get_kelompok8_waypoints() -> list[tuple[float, float]]:
+    waypoints: list[tuple[float, float]] = [
+        (0.0, 0.0),      # Pusat kotak START berbingkai (kiri atas)
+        (1.85, 0.0),     # Garis lurus atas
+        (1.85, -0.45),   # Belokan 90 derajat turun ke kelokan S
+        (2.45, -0.45),   # Awal kelokan S pertama
+    ]
+    # Kelokan S pertama (kanan)
+    waypoints.extend(_arc_points(2.45, -0.85, 0.40, 90.0, -90.0))
+    waypoints.append((2.05, -1.25))
+    # Kelokan S kedua (kiri)
+    waypoints.extend(_arc_points(2.05, -1.65, 0.40, 90.0, 270.0))
+    waypoints.append((2.45, -2.05))
+    # Kelokan S ketiga (kanan)
+    waypoints.extend(_arc_points(2.45, -2.45, 0.40, 90.0, -90.0))
+    # Lengkungan halus dari bawah langsung naik ke jalur diagonal (tanpa sudut tajam)
+    waypoints.append((2.15, -2.85))
+    waypoints.extend(_arc_points(2.15, -2.45, 0.40, -90.0, -138.0, steps=12))
+    # Jalur diagonal naik ke puncak kiri lalu turun ke target FINISH
+    waypoints.extend([
+        (0.85, -1.45),   # Puncak diagonal
+        (0.55, -1.45),   # Lengkungan puncak atas
+        (0.25, -1.80),   # Masuk ke jalur vertikal kiri
+        (0.25, -2.85),   # Pusat target bullseye FINISH
+    ])
+    return waypoints
+
+
+def _get_kelompok8_extra_xml(track_type: str) -> str:
+    if track_type != 'kelompok8':
+        return ""
+    return """
+        <!-- START: Kotak Hitam Berbingkai Putih -->
+        <visual name="k8_start_outer">
+            <pose>0.0000 0.0000 0.0023 0 0 0</pose>
+            <geometry><box><size>0.34 0.34 0.001</size></box></geometry>
+            <material><ambient>0.01 0.01 0.01 1</ambient><diffuse>0.01 0.01 0.01 1</diffuse></material>
+        </visual>
+        <visual name="k8_start_frame">
+            <pose>0.0000 0.0000 0.0027 0 0 0</pose>
+            <geometry><box><size>0.26 0.26 0.001</size></box></geometry>
+            <material><ambient>0.96 0.96 0.96 1</ambient><diffuse>0.96 0.96 0.96 1</diffuse></material>
+        </visual>
+        <visual name="k8_start_core">
+            <pose>0.0000 0.0000 0.0031 0 0 0</pose>
+            <geometry><box><size>0.20 0.20 0.001</size></box></geometry>
+            <material><ambient>0.01 0.01 0.01 1</ambient><diffuse>0.01 0.01 0.01 1</diffuse></material>
+        </visual>
+
+        <!-- FINISH: Garis Gerbang Finis + Target Lingkaran Bullseye Besar -->
+        <visual name="k8_finish_gate">
+            <pose>0.2500 -2.3800 0.0023 0 0 0</pose>
+            <geometry><box><size>0.42 0.045 0.001</size></box></geometry>
+            <material><ambient>0.01 0.01 0.01 1</ambient><diffuse>0.01 0.01 0.01 1</diffuse></material>
+        </visual>
+        <visual name="k8_finish_outer_ring">
+            <pose>0.2500 -2.8500 0.0023 0 0 0</pose>
+            <geometry><cylinder><radius>0.30</radius><length>0.001</length></cylinder></geometry>
+            <material><ambient>0.01 0.01 0.01 1</ambient><diffuse>0.01 0.01 0.01 1</diffuse></material>
+        </visual>
+        <visual name="k8_finish_white_ring">
+            <pose>0.2500 -2.8500 0.0027 0 0 0</pose>
+            <geometry><cylinder><radius>0.25</radius><length>0.001</length></cylinder></geometry>
+            <material><ambient>0.96 0.96 0.96 1</ambient><diffuse>0.96 0.96 0.96 1</diffuse></material>
+        </visual>
+        <visual name="k8_finish_bullseye">
+            <pose>0.2500 -2.8500 0.0031 0 0 0</pose>
+            <geometry><cylinder><radius>0.21</radius><length>0.001</length></cylinder></geometry>
+            <material><ambient>0.01 0.01 0.01 1</ambient><diffuse>0.01 0.01 0.01 1</diffuse></material>
+        </visual>"""
+
+
 def get_track_waypoints(track_type: str = 'challenge') -> list[tuple[float, float]]:
+    if track_type == 'kelompok8':
+        return _get_kelompok8_waypoints()
     waypoints: list[tuple[float, float]] = []
 
     if track_type == 'kelompok8':
@@ -188,7 +270,7 @@ def is_point_on_track(
                 'x': 0.0,
                 'y': 0.0,
                 'yaw': 0.0,
-                'radius': 0.18,
+                'radius': 0.14,
                 'length': 0.36,
                 'width': 0.36,
             },
@@ -349,6 +431,7 @@ def generate_track_sdf(
       </visual>
 
       {all_segments}
+        {_get_kelompok8_extra_xml(track_type)}
 
     </link>
 
