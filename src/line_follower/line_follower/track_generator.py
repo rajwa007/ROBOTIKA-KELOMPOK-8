@@ -234,7 +234,7 @@ def generate_track_sdf(
       <collision name="arena_collision">
 
         <pose>
-          1.5 1.0 0.0005 0 0 0
+          1.40 -1.45 0.0005 0 0 0
         </pose>
 
         <geometry>
@@ -259,7 +259,7 @@ def generate_track_sdf(
       <visual name="arena_visual">
 
         <pose>
-          1.5 1.0 0.0005 0 0 0
+          1.40 -1.45 0.0005 0 0 0
         </pose>
 
         <geometry>
